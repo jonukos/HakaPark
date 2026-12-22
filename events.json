@@ -1,1 +1,7 @@
-{"updated":null,"errors":[],"events":[]}
+{
+ "updated": null,
+ "errors": [
+  "https://www.lippu.fi/city/tampere-112/venue/tampereen-jaahalli-hakametsa-18947/: The read operation timed out"
+ ],
+ "events": []
+}
