@@ -1,0 +1,76 @@
+<!doctype html><html lang="fi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hakametsän parkki</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef4f7,#0d1b26);--card:light-dark(#fff,#172a38);--ink:light-dark(#0d2233,#e8f1f5)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui;padding:calc(16px + env(safe-area-inset-top)) 16px}
+main{max-width:480px;margin:auto}
+#now{border-radius:20px;padding:28px 20px;color:#fff;background:#14734a}
+#now.paid{background:#0a4fa8}#now.unk{background:#5b6670}
+h1{font-size:2rem;line-height:1.1;margin:0 0 8px}
+h2{font-size:1rem;margin:24px 0 8px;border-bottom:3px solid #c8283c}
+.ev{background:var(--card);border-radius:10px;padding:10px 14px;margin:6px 0}
+</style></head><body><main>
+<section id="now" class="unk"><h1>Ladataan…</h1><div></div></section>
+<div id="list"></div><p id="meta"></p>
+</main><script src="config.js"></script><script>
+const C=CONFIG, M=60000;
+const at=(d,t)=>new Date(d+"T"+t);
+const iso=d=>d.toLocaleDateString("sv-SE");
+const hm=d=>d.toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit"});
+const dayName=d=>d.toLocaleDateString("fi-FI",{weekday:"long",day:"numeric",month:"numeric"});
+
+function intervals(events){
+  const out=[];
+  for(const e of events){
+    if(e.free||C.freeWords.some(w=>e.title.toLowerCase().includes(w.toLowerCase())))continue;
+    if(e.date){
+      for(let d=at(e.date,"12:00");iso(d)<=(e.until||e.date);d.setDate(d.getDate()+1))
+        out.push({title:e.title,note:e.note||"Kellonaika arvio",a:at(iso(d),C.allDay[0]),b:at(iso(d),C.allDay[1])});
+    }else{
+      const s=new Date(e.start), end=e.end?new Date(e.end):new Date(+s+C.durationMin*M);
+      out.push({title:e.title,note:e.note||"Tapahtuma alkaa "+hm(s),a:new Date(s-C.beforeMin*M),b:new Date(+end+C.afterMin*M)});
+    }
+  }
+  for(let i=0;i<=C.days;i++){
+    const d=new Date();d.setDate(d.getDate()+i);
+    for(const w of C.weekly)if(w.day===d.getDay())
+      out.push({title:w.title,note:"",a:at(iso(d),w.from),b:at(iso(d),w.to)});
+  }
+  return out.sort((x,y)=>x.a-y.a);
+}
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;e.className=cls||"";return e}
+
+function render(data,manual){
+  const now=new Date(), all=intervals([...data.events,...manual]);
+  const cur=all.filter(x=>x.a<=now&&now<x.b);
+  const next=all.find(x=>x.a>now&&iso(x.a)===iso(now));
+  const stale=!data.updated||now-new Date(data.updated)>48*60*M;
+  let cls="",head="Maksuton juuri nyt",sub="Ei maksullisia aikoja enää tänään.";
+  if(cur.length){cls="paid";head="Maksullinen tapahtuma käynnissä";
+    sub=cur[0].title+", klo "+hm(new Date(Math.max(...cur.map(x=>x.b))))+" asti. "+C.price}
+  else if(next){head="Maksuton, maksu alkaa klo "+hm(next.a);sub=next.title}
+  if(stale&&!cur.length){cls="unk";head="Tila epävarma";sub="Automaattinen haku ei ole onnistunut 48 tuntiin. "+(next?"Maksu alkaa klo "+hm(next.a)+".":"Tarkista kyltit.")}
+  const box=document.getElementById("now");box.className=cls;
+  box.firstChild.textContent=head;box.lastChild.textContent=sub;
+  const list=document.getElementById("list");list.replaceChildren();
+  for(let i=0;i<=C.days;i++){
+    const d=new Date();d.setDate(d.getDate()+i);
+    list.append(el("h2",i?dayName(d):"tänään"));
+    const rows=all.filter(x=>iso(x.a)===iso(d));
+    if(!rows.length)list.append(el("div","Ei tiedossa maksullisia aikoja"));
+    for(const x of rows){const c=el("div","","ev");
+      c.append(el("strong",hm(x.a)+"–"+hm(x.b)),el("div",x.title),el("small",x.note));list.append(c)}
+  }
+  document.getElementById("meta").textContent="Haettu: "+(data.updated?new Date(data.updated).toLocaleString("fi-FI"):"ei vielä")+(data.errors.length?". Viimeisin haku epäonnistui.":"")+" Pihan kyltit ratkaisevat.";
+}
+async function load(){
+  try{
+    const [d,m]=await Promise.all(["events.json","manual.json"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.json())));
+    render(d,m);
+  }catch(e){document.querySelector("#now h1").textContent="Tietoja ei saatu";document.querySelector("#now div").textContent="Tarkista yhteys tai manual.json-tiedoston muoto."}
+}
+load();setInterval(load,5*M);
+document.addEventListener("visibilitychange",()=>document.hidden||load());
+</script></body></html>
