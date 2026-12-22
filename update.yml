@@ -3,19 +3,24 @@ on:
   schedule: [{cron: "17 */6 * * *"}]
   workflow_dispatch:
   push: {branches: [main]}
-permissions: {contents: write, pages: write, id-token: write}
+permissions: {contents: read, pages: write, id-token: write}
 jobs:
   build:
     runs-on: ubuntu-latest
     environment: github-pages
     steps:
       - uses: actions/checkout@v4
-      - run: python3 fetch.py
-      - run: |
-          git config user.name bot
-          git config user.email bot@users.noreply.github.com
-          git add events.json
-          git diff --cached --quiet || (git commit -m data && git push)
+      - name: Tarkista tiedostot
+        run: |
+          ls -R . | head -40
+          test -f index.html || { echo "index.html puuttuu juuresta"; exit 1; }
+          test -f config.js || { echo "config.js puuttuu juuresta"; exit 1; }
+          test -f events.json || echo '{"updated":null,"errors":[],"events":[]}' > events.json
+          test -f manual.json || echo '[]' > manual.json
+      - name: Hae tapahtumat
+        run: python3 fetch.py
+        continue-on-error: true
       - uses: actions/upload-pages-artifact@v3
         with: {path: .}
-      - uses: actions/deploy-pages@v4
+      - name: Julkaise
+        uses: actions/deploy-pages@v4
