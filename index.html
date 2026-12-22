@@ -53,7 +53,10 @@ function render(data,manual){
   else if(next){head="Maksuton, maksu alkaa klo "+hm(next.a);sub=next.title}
   if(stale&&!cur.length){cls="unk";head="Tila epävarma";sub="Automaattinen haku ei ole onnistunut 48 tuntiin. "+(next?"Maksu alkaa klo "+hm(next.a)+".":"Tarkista kyltit.")}
   const box=document.getElementById("now");box.className=cls;
+ const up=all.find(x=>x.a>now);
   box.firstChild.textContent=head;box.lastChild.textContent=sub;
+  box.append(el("p",up?"Seuraava: "+up.title+", "+dayName(up.a)+", maksullinen "+hm(up.a)+"–"+hm(up.b):"Seuraavaa tapahtumaa ei ole tiedossa","next"));
+  while(box.querySelectorAll(".next").length>1)box.querySelector(".next").remove();
   const list=document.getElementById("list");list.replaceChildren();
   for(let i=0;i<=C.days;i++){
     const d=new Date();d.setDate(d.getDate()+i);
